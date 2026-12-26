@@ -1747,6 +1747,7 @@ int fromPanelReceiveData(byte* temporaryBuffer, int maxBufferSize) {
         zonePageSyncComplete = true;
         mqttDetailStatusDirty = true;
         mqttHassDiscoveryDirty = true;
+        mqttHassDiscoveryStep = 0;
       }
       break;
     }
@@ -2811,6 +2812,7 @@ bool systemProcessCommand(const char* rawCommand) {
   if (strcmp(cmd, "rebuild") == 0) {
     mqttHassWipeBeforePublish = true;
     mqttHassDiscoveryDirty    = true;
+    mqttHassDiscoveryStep = 0;
     toTelnetClientSendLog("CMD: Rebuilding Home Assistant entities...");
     return true;
   }
