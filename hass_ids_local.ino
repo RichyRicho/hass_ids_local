@@ -765,8 +765,7 @@ void loop() {
 
 void initWiFiNetwork() {
   WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  compatSetWiFiHostname(otaName);
+  compatSetWifiHostnameAndStaMode(otaName);
   compatDisableWiFiSleep();
   WiFi.begin(wifi_ssid, wifi_password); 
 }
