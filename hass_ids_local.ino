@@ -3387,6 +3387,7 @@ void mqttBuildHassPartitionConfig(int partNum, char* outBuf, size_t bufSize) {
            "\"val_tpl\":\"{%% set s = (value_json.partitions | selectattr('id', 'equalto', %d) | list | first | default({'state':'disarmed'})).state %%}"
            "{{ 'armed_home' if s == 'armed_stay' else ('arming' if s == 'exit_delay' else ('pending' if s == 'entry_delay' else s)) }}\","
            "\"cmd_t\":\"%s\",\"pl_disarm\":\"disarm %d\",\"pl_arm_away\":\"arm %d\",\"pl_arm_home\":\"stay %d 1\","
+           "\"sup_feat\":[\"arm_home\",\"arm_away\"],"
            "\"code_arm_req\":false,\"code_disarm_req\":false,"
            "%s,%s}",
            partNum, uniqId,
