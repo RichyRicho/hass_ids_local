@@ -2853,9 +2853,11 @@ bool systemProcessCommand(const char* rawCommand) {
         profileNum = parsedProf;
         if (argc >= 4) {
           pinToUse = argv[3];
-        }
-      } else {
+        } 
+      } else if (strlen(argv[2]) == 4 || strlen(argv[2]) == 6) {
         pinToUse = argv[2];
+      } else {
+        return false;
       }
     }
 
