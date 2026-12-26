@@ -2970,7 +2970,7 @@ void mqttMaintainConnection(unsigned long now) {
       mqttLastReconnectAttemptMs = millis();
 
       if (ok) {
-
+        mqttClient.publish(topic_alarm_commands, "", true);
         if (!mqttClient.subscribe(topic_alarm_commands)) {
           toTelnetClientSendLog("MQTT: WARNING - Failed to subscribe to command topic, disconnecting...");
           mqttClient.disconnect();
