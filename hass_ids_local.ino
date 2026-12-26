@@ -1889,6 +1889,9 @@ int fromPanelReceiveData(byte* temporaryBuffer, int maxBufferSize) {
 
     case PanelResponseType::ActionSuccess:{
       utilClearPendingAction();
+      if (!zonePageSyncComplete) {
+        break;
+      }
       currentSystemState = SystemState::Heartbeat;
       break;
     }
