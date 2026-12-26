@@ -953,28 +953,28 @@ void panelEngineStateWatchdog(unsigned long now) {
 
 
 void panelEnginePanelLinkWatchdog() {
-  static unsigned long lastPanelWatchdogCheckMs = 0;
+  static unsigned long lastPanelLinkWatchdogCheckMs = 0;
   unsigned long now = millis();
 
-  if (now - lastPanelWatchdogCheckMs < panelLinkWatchdogCheckIntervalMs) {
+  if (now - lastPanelLinkWatchdogCheckMs < panelLinkWatchdogCheckIntervalMs) {
     return;
   }
 
-  lastPanelWatchdogCheckMs = now;
+  lastPanelLinkWatchdogCheckMs = now;
 
   if (lastByteReceivedTimeMs == 0) {
     return;
   }
 
-  bool up = (now - lastByteReceivedTimeMs < panelLinkTimeoutMs);
-  if (up == currentPanelStatus.panelLinkUp) {
+  bool linkstate = (now - lastByteReceivedTimeMs < panelLinkTimeoutMs);
+  if (linkstate == currentPanelStatus.panelLinkUp) {
     return;
   }
 
-  currentPanelStatus.panelLinkUp = up;
+  currentPanelStatus.panelLinkUp = linkstate;
   mqttQuickStatusDirty = true;
 
-  toTelnetClientSendLog(up ? "PANEL: Serial link to panel established/restored."
+  toTelnetClientSendLog(linkstate ? "PANEL: Serial link to panel established/restored."
                            : "PANEL: WARNING - Serial link to panel lost!");
 }
 
@@ -3354,10 +3354,12 @@ void mqttBuildHassPartitionConfig(int partNum, char* outBuf, size_t bufSize) {
   char uniqId[64];
   char objId[16];
   char devJson[192];
+  char availJson[256]; 
 
   snprintf(objId, sizeof(objId), "p%d", partNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson)); 
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"Partition %d\",\"uniq_id\":\"%s\","
@@ -3366,14 +3368,11 @@ void mqttBuildHassPartitionConfig(int partNum, char* outBuf, size_t bufSize) {
            "{{ 'armed_home' if s == 'armed_stay' else ('arming' if s == 'exit_delay' else ('pending' if s == 'entry_delay' else s)) }}\","
            "\"cmd_t\":\"%s\",\"pl_disarm\":\"disarm %d\",\"pl_arm_away\":\"arm %d\",\"pl_arm_home\":\"stay %d 1\","
            "\"code_arm_req\":false,\"code_disarm_req\":false,"
-           "\"avty_t\":\"%s\",%s}",
+           "%s,%s}",
            partNum, uniqId,
            topic_alarm_status, partNum,
            topic_alarm_commands, partNum, partNum, partNum,
-           topic_alarm_avail, devJson);
-
-
-
+           availJson, devJson);
 }
 
 
@@ -3381,18 +3380,20 @@ void mqttBuildHassStayButtonConfig(int partNum, int profileNum, char* outBuf, si
   char uniqId[64];
   char objId[24];
   char devJson[192];
+  char availJson[256];
 
   snprintf(objId, sizeof(objId), "p%d_stay%d", partNum, profileNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"Partition %d Stay Profile %d\",\"uniq_id\":\"%s\","
            "\"cmd_t\":\"%s\",\"pl_prs\":\"stay %d %d\","
-           "\"icon\":\"mdi:shield-home\",\"avty_t\":\"%s\",%s}",
+           "\"icon\":\"mdi:shield-home\",%s,%s}",
            partNum, profileNum, uniqId,
            topic_alarm_commands, partNum, profileNum,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
@@ -3400,18 +3401,20 @@ void mqttBuildHassZoneSensorConfig(int zoneNum, const char* zoneName, char* outB
   char uniqId[64];
   char objId[16];
   char devJson[192];
+  char availJson[256];
 
   snprintf(objId, sizeof(objId), "z%d", zoneNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"%s\",\"uniq_id\":\"%s\","
            "\"stat_t\":\"%s\",\"val_tpl\":\"{{ 'ON' if %d in value_json.zones.violated else 'OFF' }}\","
-           "\"avty_t\":\"%s\",%s}",
+           "%s,%s}",
            zoneName, uniqId,
            topic_alarm_status, zoneNum,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
@@ -3419,21 +3422,23 @@ void mqttBuildHassZoneBypassConfig(int zoneNum, const char* zoneName, char* outB
   char uniqId[64];
   char objId[24];
   char devJson[192];
+  char availJson[256];
 
   snprintf(objId, sizeof(objId), "z%d_byp", zoneNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"%s Bypass\",\"uniq_id\":\"%s\","
            "\"stat_t\":\"%s\",\"val_tpl\":\"{{ 'ON' if %d in value_json.zones.bypassed else 'OFF' }}\","
            "\"stat_on\":\"ON\",\"stat_off\":\"OFF\","
            "\"cmd_t\":\"%s\",\"pl_on\":\"bypass %d\",\"pl_off\":\"unbypass %d\","
-           "\"icon\":\"mdi:shield-off-outline\",\"avty_t\":\"%s\",%s}",
+           "\"icon\":\"mdi:shield-off-outline\",%s,%s}",
            zoneName, uniqId,
            topic_alarm_status, zoneNum,
            topic_alarm_commands, zoneNum, zoneNum,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
@@ -3441,20 +3446,22 @@ void mqttBuildHassPartitionStatusConfig(int partNum, char* outBuf, size_t bufSiz
   char uniqId[64];
   char objId[24];
   char devJson[192];
+  char availJson[256];
 
   snprintf(objId, sizeof(objId), "p%d_status", partNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"Partition %d Status\",\"uniq_id\":\"%s\","
            "\"stat_t\":\"%s\","
            "\"val_tpl\":\"{%% set p = (value_json.partitions | selectattr('id', 'equalto', %d) | list | first | default({'state':'disarmed','profile':0})) %%}"
            "{{ 'armed_stay_' ~ p.profile if (p.state == 'armed_stay' and p.profile > 0) else p.state }}\","
-           "\"icon\":\"mdi:shield-check-outline\",\"avty_t\":\"%s\",%s}",
+           "\"icon\":\"mdi:shield-check-outline\",%s,%s}",
            partNum, uniqId,
            topic_alarm_status, partNum,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
@@ -3482,36 +3489,40 @@ void mqttBuildHassArmAwayButtonConfig(int partNum, char* outBuf, size_t bufSize)
   char uniqId[64];
   char objId[24];
   char devJson[192];
+  char availJson[256];
 
   snprintf(objId, sizeof(objId), "p%d_arm_away", partNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"Partition %d Arm Away\",\"uniq_id\":\"%s\","
            "\"cmd_t\":\"%s\",\"pl_prs\":\"arm %d\","
-           "\"icon\":\"mdi:shield-lock\",\"avty_t\":\"%s\",%s}",
+           "\"icon\":\"mdi:shield-lock\",%s,%s}",
            partNum, uniqId,
            topic_alarm_commands, partNum,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
 void mqttBuildHassTroubleSensorConfig(const char* name, const char* objId, const char* jsonKey, char* outBuf, size_t bufSize) {
   char uniqId[64];
   char devJson[192];
+  char availJson[256];
 
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"%s\",\"uniq_id\":\"%s\","
            "\"stat_t\":\"%s\",\"val_tpl\":\"{{ 'ON' if value_json.trouble.%s else 'OFF' }}\","
            "\"dev_cla\":\"problem\",\"ent_cat\":\"diagnostic\","
-           "\"avty_t\":\"%s\",%s}",
+           "%s,%s}",
            name, uniqId,
            topic_alarm_status, jsonKey,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
@@ -3556,10 +3567,12 @@ void mqttBuildHassPgmSwitchConfig(int pgmNum, const char* pgmName, char* outBuf,
   char uniqId[64];
   char objId[24];
   char devJson[192];
+  char availJson[256];
 
   snprintf(objId, sizeof(objId), "pgm%d", pgmNum);
   mqttBuildHassUniqueId(uniqId, sizeof(uniqId), objId);
   mqttBuildHassDeviceJson(devJson, sizeof(devJson));
+  mqttBuildHassPanelAvailabilityJson(availJson, sizeof(availJson));
 
   snprintf(outBuf, bufSize,
            "{\"name\":\"%s\",\"uniq_id\":\"%s\","
@@ -3567,11 +3580,11 @@ void mqttBuildHassPgmSwitchConfig(int pgmNum, const char* pgmName, char* outBuf,
            "\"val_tpl\":\"{%% set p = (value_json.pgms | selectattr('id', 'equalto', %d) | list | first | default({'state':'OFF'})) %%}{{ p.state }}\","
            "\"stat_on\":\"ON\",\"stat_off\":\"OFF\","
            "\"cmd_t\":\"%s\",\"pl_on\":\"pgm %d trigger_on\",\"pl_off\":\"pgm %d trigger_off\","
-           "\"icon\":\"mdi:electric-switch\",\"avty_t\":\"%s\",%s}",
+           "\"icon\":\"mdi:electric-switch\",%s,%s}",
            pgmName, uniqId,
            topic_alarm_status, pgmNum,
            topic_alarm_commands, pgmNum, pgmNum,
-           topic_alarm_avail, devJson);
+           availJson, devJson);
 }
 
 
@@ -3590,6 +3603,13 @@ void mqttBuildHassPanelLinkSensorConfig(char* outBuf, size_t bufSize) {
            uniqId,
            topic_alarm_status,
            topic_alarm_avail, devJson);
+}
+
+
+void mqttBuildHassPanelAvailabilityJson(char* outBuf, size_t bufSize) {
+  snprintf(outBuf, bufSize,
+           "\"avty\":[{\"t\":\"%s\"},{\"t\":\"%s\",\"val_tpl\":\"{{ 'online' if value_json.panel_link else 'offline' }}\"}],\"avty_mode\":\"all\"",
+           topic_alarm_avail, topic_alarm_status);
 }
 
 
