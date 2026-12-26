@@ -2212,6 +2212,14 @@ void fromPanelParseDiscoverPanelStatus(const byte* frame, int length) {
       targetPartition.isExitDelay     = newExitDelay;
       targetPartition.isEntryDelay    = newEntryDelay;
       targetPartition.isAlarming      = newAlarming;
+
+      if (!newArmed && targetPartition.activeStayProfile != 0) {
+        targetPartition.activeStayProfile = 0;
+        utilRecalculateStayBypassedZones();
+        mqttQuickStatusDirty = true;
+      }
+
+
     }
   }
 
