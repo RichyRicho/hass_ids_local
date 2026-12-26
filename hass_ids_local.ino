@@ -132,7 +132,7 @@ namespace PanelRxProtocol { //From panel
 
 
  //This seems to be a general "No" reply. If you send the wrong pin, then it also replies with that - Look at implementing something to capture that (For now assume the person knows their pin)
-  namespace DiscoverReportsNoneFrame {   
+  namespace NegativeAckFrame {   
     constexpr byte MsgType        = 0x48; // 'H' 
     constexpr byte CommandType   = 0x4E;  // 'N'
     constexpr byte CommandCode   = 0x05; 
@@ -261,8 +261,12 @@ namespace PanelRxProtocol { //From panel
     constexpr uint16_t StayArmDisarmOffsetUser    = 441;
   }
 
-
-
+  namespace ActionRejectionReason {
+    enum Reason : uint8_t {
+      NotReadyOrAllowed,
+      InvalidPinOrDenied
+    };
+  }
 
 }
 
@@ -409,7 +413,6 @@ namespace PanelTxProtocol {
   }
 
 
-
   namespace LogAckFrame {
     constexpr byte MsgType       = 0x57; // 'W' (Write Request)
     constexpr byte CommandType   = 0x44; // 'D'
@@ -439,8 +442,6 @@ namespace PanelTxProtocol {
       constexpr byte Bypass   = 0x01;
     }
   }
-
-
 
 
     namespace PgmOutputCommandFrame {
@@ -601,7 +602,7 @@ enum class PanelResponseType {
   Date,                       // 44 64 ('D''d') response -> Populates DiscoverTimeData
   Time,                       // 44 74 ('D''t') response -> Populates DiscoverTimeData
   PanelStatus,                // 53 4E ('S''N') response -> Populates currentPanelStatus (Partitions & Troubles)
-  ReportsEmpty,               // 4E 05 ('N', 0x05) response
+  NegativeAck,               // 4E 05 ('N', 0x05) response
   ReportsDetail,
   Normal,                     // 44 4C 00 ('D''L', 0x00) response
   AlertEvent,                 // 44 4C ('D''L') with zone flags
@@ -623,9 +624,6 @@ enum class HeartbeatStep {
   DiscoverZoneStatus,         // 53 55 (SU)
   WrapAround                  // Wrap-around sentinel (always last)
 };
-
-
-
 
 
 
@@ -1791,7 +1789,8 @@ int fromPanelReceiveData(byte* temporaryBuffer, int maxBufferSize) {
     }
 
       
-    case PanelResponseType::ReportsEmpty:{
+    case PanelResponseType::NegativeAck:{
+      fromPanelParseActionRejected(PanelRxProtocol::ActionRejectionReason::InvalidPinOrDenied);
       break;
     }
 
@@ -1824,7 +1823,7 @@ int fromPanelReceiveData(byte* temporaryBuffer, int maxBufferSize) {
 
 
     case PanelResponseType::ActionRejected:
-      fromPanelParseActionRejected();
+      fromPanelParseActionRejected(PanelRxProtocol::ActionRejectionReason::NotReadyOrAllowed);
       break;
 
 
@@ -1975,11 +1974,11 @@ PanelResponseType fromPanelDecodeResponse(const byte* incomingBuffer, int incomi
   }
 
 
-  if (msgType == PanelRxProtocol::DiscoverReportsNoneFrame::MsgType &&
-      commandType == PanelRxProtocol::DiscoverReportsNoneFrame::CommandType && 
-      commandCode == PanelRxProtocol::DiscoverReportsNoneFrame::CommandCode) {
+  if (msgType == PanelRxProtocol::NegativeAckFrame::MsgType &&
+      commandType == PanelRxProtocol::NegativeAckFrame::CommandType && 
+      commandCode == PanelRxProtocol::NegativeAckFrame::CommandCode) {
     
-    return PanelResponseType::ReportsEmpty;
+    return PanelResponseType::NegativeAck;
   }
 
   // Match 'r' + 'D' + 'R' -> Panel responded with active hardware specs data
@@ -2668,14 +2667,24 @@ void fromPanelParseTimeResponse(const byte* incomingBuffer, int length, PanelDat
 }
 
 
+void fromPanelParseActionRejected(PanelRxProtocol::ActionRejectionReason::Reason reason) {
+  if (pendingAction.action[0] == '\0') {
+    return;
+  }
 
+  switch (reason) {
+    case PanelRxProtocol::ActionRejectionReason::InvalidPinOrDenied:
+      snprintf(pendingAction.error, sizeof(pendingAction.error),
+               "Rejected by panel (invalid PIN or command denied)");
+      break;
 
-void fromPanelParseActionRejected() {
-  snprintf(pendingAction.error, sizeof(pendingAction.error),
-           "Rejected by panel (not ready or not allowed)");
+    case PanelRxProtocol::ActionRejectionReason::NotReadyOrAllowed:
+    default:
+      snprintf(pendingAction.error, sizeof(pendingAction.error),
+               "Rejected by panel (not ready or not allowed)");
+      break;
+  }
 }
-
-
 
 
 
