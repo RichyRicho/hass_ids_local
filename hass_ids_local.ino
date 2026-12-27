@@ -237,6 +237,7 @@ namespace PanelRxProtocol { //From panel
     constexpr byte ZoneBypassedOnArm        = 0x07;
     constexpr byte AcMainsPowerFail         = 0x0D;
     constexpr byte AcMainsPowerRestored     = 0x18;
+    constexpr byte DailyAutoTestReport      = 0x24;
     constexpr byte InstallerModeEntered     = 0x2D;
     constexpr byte PanelPowerUpReset        = 0x2F;
     constexpr byte PartitionStayDisarmed    = 0x36;
@@ -244,6 +245,8 @@ namespace PanelRxProtocol { //From panel
     constexpr byte PartitionExitDelay       = 0x55;
     constexpr byte ZoneUnbypassed           = 0x57;
     constexpr byte PartitionEntryDelay      = 0x58;
+    
+
   }
 
 
@@ -2321,6 +2324,13 @@ bool fromPanelParseDiscoverLog(const byte* buffer, int length, PanelLogEvent& ou
       snprintf(outEvent.summary, sizeof(outEvent.summary), "Partition %d Away Armed", partNum);
       break;
     }
+
+    case EventCode::DailyAutoTestReport: {
+      snprintf(outEvent.summary, sizeof(outEvent.summary),
+              "System Auto-Test Report #%u", outEvent.eventState);
+      break;
+    }
+
 
     case EventCode::PartitionStayArmed: {
       int partNum = utilDecodeLowNibble1Based(outEvent.eventTarget);
