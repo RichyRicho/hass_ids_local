@@ -56,6 +56,7 @@ inline void compatSetWifiHostnameAndStaMode(const char* hostname) {
   WiFi.mode(WIFI_STA);
 #elif defined(ESP8266)
   WiFi.mode(WIFI_STA);
+  WiFi.setPhyMode(WIFI_PHY_MODE_11G);
   WiFi.hostname(hostname);
 #else
   #error "Unsupported board: select ESP8266 or ESP32"
