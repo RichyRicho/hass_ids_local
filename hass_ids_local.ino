@@ -920,7 +920,6 @@ void panelEngineStateMachine(unsigned long now) {
 
     case SystemState::AcknowledgeReport:
       toPanelSendReportAck();
-
       break;
       
     default:
@@ -1511,7 +1510,7 @@ void toPanelSendLogAck() {
 
   utilFinaliseFrame(txBuffer);
   toPanelSendData(txBuffer);
-  
+   currentSystemState = SystemState::Heartbeat;
 }
 
 
