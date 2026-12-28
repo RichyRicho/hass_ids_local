@@ -2,6 +2,34 @@
 
 All notable changes to **hass_ids_local** are documented in this file.
 
+## [v0.2.7]
+
+> **Important Upgrade Notice:** This release updates **`board_compat.h`** and Home Assistant MQTT discovery payloads (adding dual availability tracking on `panel_link` and restricting `alarm_control_panel` buttons to `arm_home` and `arm_away`). Before flashing `hass_ids_local.ino`, update `board_compat.h` to the latest version, and after flashing, press **Rebuild Entities (Debug)** on the device page in Home Assistant so the updated discovery configs are applied.
+
+### What's Changed
+
+#### Features & Home Assistant Integration
+* **Dual Availability on `panel_link`:** Updated Home Assistant MQTT discovery payloads (`mqttBuildHassPanelAvailabilityJson()`) so partition, zone, trouble, and PGM entities require both MQTT `"online"` and `"panel_link": true` (`avty_mode: "all"`), automatically marking panel entities `unavailable` if the serial link to the alarm panel is lost while keeping the `Panel Link` diagnostic sensor active.
+* **Streamlined `alarm_control_panel` Modes:** Added `"sup_feat":["arm_home","arm_away"]` to `mqttBuildHassPartitionConfig()` to hide unused arm/trigger buttons in Home Assistant (use the dedicated Stay Profile buttons for profiles `1`–`4`).
+* **Invalid PIN / Command NACK Rejection Reporting:** Replaced `DiscoverReportsNoneFrame` with `NegativeAckFrame` (`0x48 0x4E 0x05`) and added `ActionRejectionReason` in `fromPanelParseActionRejected()` so wrong PIN entries or denied write commands emit a distinct `"Rejected by panel (invalid PIN or command denied)"` `actionerror` event.
+* **Daily Periodic Auto-Test Log Decoding (`0x24`):** Added `DailyAutoTestReport = 0x24` to `DiscoverLogEventCode` and `fromPanelParseDiscoverLog()` to format the panel's daily `00:10:00` periodic test event (`"System Auto-Test Report #<n>"`).
+* **MQTT Keep-Alive Tuning:** Configured `mqttClient.setKeepAlive(22)` in `initMqttService()` to give a ~33-second LWT grace window against brief 2.4 GHz Wi-Fi hiccups.
+
+#### Bug Fixes & Stability
+* **Stale Log ACK Prevention:** Reset `currentSystemState = SystemState::Heartbeat` immediately after transmitting `toPanelSendLogAck()` so the state machine cannot re-send an extra log acknowledgment before the panel's `ActionSuccess` reply arrives.
+* **Stay Profile Disarm Recovery:** Added a self-healing check in `fromPanelParseDiscoverPanelStatus()` that clears `activeStayProfile = 0` and recalculates stay-bypassed zones whenever `SN` reports a partition is disarmed (`!newArmed`), recovering cleanly if the ESP reboots mid-arm.
+* **Stay Command Profile & PIN Validation:** Tightened `stay` command parsing in `systemProcessCommand()` so single-digit invalid profiles (e.g., `stay 1 5`) are rejected instead of being passed as a PIN, accepting only `1`–`4` for profiles and `4`- or `6`-digit strings for PINs.
+* **Early Boot Sync Guard:** Guarded `PanelResponseType::ActionSuccess` with `if (!zonePageSyncComplete)` so handshake acknowledgments during initial sync cannot prematurely jump the state machine into `Heartbeat`.
+* **Home Assistant Discovery Rebuild Reset:** Reset `mqttHassDiscoveryStep = 0` when `zonePageSyncComplete` finishes or when the `rebuild` command is triggered, preventing partial discovery publishes if `rebuild` is pressed repeatedly.
+* **Retained Command Topic Cleanup:** Published an empty retained payload (`""`) to `topic_alarm_commands` upon MQTT broker connection in `mqttMaintainConnection()` so stale retained commands are never re-executed on reconnect.
+
+#### Cross-Platform Compatibility (`board_compat.h`)
+* **ESP32 Wi-Fi Hostname Ordering:** Replaced `compatSetWiFiHostname()` with `compatSetWifiHostnameAndStaMode()` in `initWiFiNetwork()` so `WiFi.setHostname()` is called *before* `WiFi.mode(WIFI_STA)` on ESP32 (preventing default `espressif` DHCP hostnames).
+* **ESP32 Core `< 3.x` vs. `>= 3.x` Socket Timeout:** Added `compatSetSocketClientTimeoutMs(espClient, 1500)` in `initMqttService()` to pass seconds on ESP32 Core `< 3` and milliseconds on ESP8266 and ESP32 Core `>= 3`.
+
+#### Documentation
+* **README & Wiring Diagram:** Updated `README.md` with an example wiring diagram and documentation improvements.
+
 
 ## [v0.2.6]
 
