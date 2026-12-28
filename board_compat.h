@@ -64,6 +64,25 @@ inline void compatSetWifiHostnameAndStaMode(const char* hostname) {
 
 
 
+inline void compatSetSocketClientTimeoutMs(WiFiClient& client, uint32_t timeoutMs) {
+#if defined(ESP32) && (ESP_ARDUINO_VERSION_MAJOR < 3)
+  uint32_t timeoutSec = (timeoutMs + 999) / 1000;
+  if (timeoutSec == 0) {
+    timeoutSec = 1;
+  }
+  client.setTimeout(timeoutSec);   // ESP32 Core 2.x: seconds
+#elif defined(ESP32) || defined(ESP8266)
+  client.setTimeout(timeoutMs);    // ESP8266 & ESP32 Core 3.x+: milliseconds
+#else
+  #error "Unsupported board: select ESP8266 or ESP32"
+#endif
+}
+
+
+
+
+
+
 
 
 // ============================================================================

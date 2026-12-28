@@ -804,9 +804,10 @@ void initMqttService() {
   mqttClient.setServer(mqtt_server, mqtt_port);
   mqttClient.setBufferSize(mqttClientBufferSize);
   mqttClient.setCallback(mqttOnMessageReceived);
-  mqttClient.setKeepAlive(15);
+  mqttClient.setKeepAlive(22);
   mqttClient.setSocketTimeout(2);
-  espClient.setTimeout(1500);
+  compatSetSocketClientTimeoutMs(espClient, 1500);
+
 }
 
 
