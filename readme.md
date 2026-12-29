@@ -49,6 +49,7 @@ The IDS X-Series requires a 6-digit serial security code programmed in **Install
 ### Important Hardware Warnings
 * **Verify Serial Header Pinout & `VREF` with a Multimeter:** Before connecting any wires, verify with a multimeter that your panel's serial header matches the `5V` `VREF` and `GND` pins shown below, altough unlikely, board revisions may vary. This pinout was  based on the HYYP module's connections which should be identical across all compatible panels.
 * **DO NOT Power the ESP Board from the Serial Header:** The `5V` pin on the IDS serial header is strictly a **logic voltage reference (`VREF`)** for the logic level converter—not a power rail. Attempting to draw ESP/Wi-Fi current from it will brown out or damage the panel's serial interface.
+* **TXB0108-type converters:** If your converter has an `OE` (output enable) pin, tie it to `3.3V`, otherwise its outputs stay disabled.
 * **5V TTL Logic Levels:** The IDS X-Series serial header operates at **5V logic**. Connecting a 3.3V ESP GPIO directly without a logic level converter will damage your board.
 * **Standalone Connection Only:** Connect the ESP directly to the panel's serial port **in place of** the HYYP module. Do **not** Y-split or run this in parallel with an active HYYP module (the UART bus is point-to-point and will suffer frame collisions).
 
@@ -113,7 +114,7 @@ Before compiling, ensure all three project files (`hass_ids_local.ino`, `board_c
 ## Home Assistant Setup
 * Ensure the **MQTT integration** is active in Home Assistant with Auto-Discovery enabled (`homeassistant` prefix).
 * On boot, the device automatically registers all active partitions, zones, PGMs, and diagnostic sensors under a single device.
-* **Entity Naming:** Zone names are read directly from the alarm panel's memory. However, the IDS X-Series panel does not store custom Partition or Stay Profile names (those were stored in the HYYP cloud), so they register with generic names (`Partition 1`, `Stay Profile 1`, etc.). You can rename them directly in Home Assistant, use custom dashboard cards, or map friendly names in Jinja templates for notifications.
+* **Entity Naming:** Zone names are read directly from the alarm panel's memory. Zones that belong to a partition but have no name stored on the panel appear as `Zone <n>`. However, the IDS X-Series panel does not store custom Partition or Stay Profile names (those were stored in the HYYP cloud), so they register with generic names (`Partition 1`, `Stay Profile 1`, etc.). You can rename them directly in Home Assistant, use custom dashboard cards, or map friendly names in Jinja templates for notifications.
 * If you later rename zones or update Stay Profiles on your alarm keypad, press the **Resync Entity Names** button on the device page to re-read the panel's configuration and update Home Assistant without rebooting the ESP, or reboot your ESP for the same effect.
 
 

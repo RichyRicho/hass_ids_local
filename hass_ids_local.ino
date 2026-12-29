@@ -658,6 +658,9 @@ constexpr unsigned long panelLinkTimeoutMs = 15000;
 byte rxBuffer[panelRXBufferSize];
 int rxIndex = 0;
 unsigned long lastByteReceivedTimeMs = 0;
+unsigned long lastValidFrameTimeMs = 0;   // Last checksum-valid, recognised panel frame (drives panel_link)
+byte lastTxFrame[panelTXBufferSize];
+int  lastTxFrameLength = 0;
 byte globalESPSequence = 0x00;     // Counter loops continuously from 0x00 to 0x0F
 bool waitingForPanelResponse = false; 
 unsigned long lastFrameSentTimeMs = 0;
@@ -963,11 +966,11 @@ void panelEnginePanelLinkWatchdog() {
 
   lastPanelLinkWatchdogCheckMs = now;
 
-  if (lastByteReceivedTimeMs == 0) {
+  if (lastValidFrameTimeMs == 0) {
     return;
   }
 
-  bool linkstate = (now - lastByteReceivedTimeMs < panelLinkTimeoutMs);
+  bool linkstate = (now - lastValidFrameTimeMs < panelLinkTimeoutMs);
   if (linkstate == currentPanelStatus.panelLinkUp) {
     return;
   }
@@ -1648,6 +1651,8 @@ void toPanelSendData(byte* txBuffer, int finalFrameSize) {
 
   utilLogRawFrame("--> toPANEL: ", txBuffer, finalFrameSize);
 
+  memcpy(lastTxFrame, txBuffer, finalFrameSize);
+  lastTxFrameLength = finalFrameSize;
   panelBusSerial.write(txBuffer, finalFrameSize);
 
   waitingForPanelResponse = true;
@@ -1683,8 +1688,18 @@ int fromPanelReceiveData(byte* temporaryBuffer, int maxBufferSize) {
   if (!utilIsIncomingFrameValid(buffer, length)) {
     return;
   }
+  if (utilIsEchoOfLastTx(buffer, length)) {
+    return;   // Keep waiting for the real reply
+  }
+
   PanelResponseType responseType = fromPanelDecodeResponse(buffer, length);
   waitingForPanelResponse = false;
+
+  // Only recognised panel frames count as a live link, not line noise.
+  if (responseType != PanelResponseType::UnknownResponse) {
+    lastValidFrameTimeMs = millis();
+  }
+
   switch (responseType) {
 
     case PanelResponseType::DiscoverInit: {
@@ -2771,6 +2786,21 @@ int utilCalculateFrameSize(const byte* frame) {
 
 
 
+// Read requests share the same header and checksum format as the panel's replies, so if our TX
+// is coupled back into RX (e.g. through a logic level converter with no panel attached) the echo
+// would be accepted as a genuine reply. Handshake ('H') frames are excluded because the panel may
+// legitimately answer with an identical acknowledgement.
+bool utilIsEchoOfLastTx(const byte* frame, int total) {
+  if (frame == NULL || lastTxFrameLength == 0 || total != lastTxFrameLength) {
+    return false;
+  }
+  if (frame[PanelRxProtocol::Common::MsgTypeOffset] == PanelTxProtocol::ReportAckFrame::MsgType) {
+    return false;
+  }
+  return memcmp(frame, lastTxFrame, total) == 0;
+}
+
+
 bool utilIsIncomingFrameValid(const byte* frame, int total) {
   if (frame == NULL) {
     return false;
@@ -3176,17 +3206,19 @@ void mqttBuildDetailsJson(char* outBuf, size_t bufSize) {
 
   bool firstZone = true;
   for (int z = 1; z <= MaxZones; z++) {
-    const ZoneStatus& zn = currentPanelStatus.zones[z];
-    if (zn.zoneName[0] == '\0' || (uint8_t)zn.zoneName[0] == 0xFF) {
+    if (!utilIsZoneConfigured(z)) {
       continue;
     }
+
+    char zoneName[PanelRxProtocol::DiscoverZonesFrame::NameTextLen + 1];
+    utilGetZoneDisplayName(z, zoneName, sizeof(zoneName));
 
     if ((size_t)pos < bufSize) {
       pos += snprintf(outBuf + pos, bufSize - pos,
                       "%s{\"id\":%d,\"name\":\"%s\"}",
                       firstZone ? "" : ",",
                       z,
-                      zn.zoneName);
+                      zoneName);
       firstZone = false;
     }
   }
@@ -3703,13 +3735,14 @@ void mqttProcessHassDiscovery() {
   // Steps 8..71: Zones 1..64 (Violated binary_sensor + Bypass switch, or empty "" to clear unused)
   if (mqttHassDiscoveryStep < 72) {
     int z = (mqttHassDiscoveryStep - 8) + 1;
-    const ZoneStatus& zn = currentPanelStatus.zones[z];
-    bool isConfigured = (zn.zoneName[0] != '\0' && (uint8_t)zn.zoneName[0] != 0xFF);
+    bool isConfigured = utilIsZoneConfigured(z);
+    char zoneName[PanelRxProtocol::DiscoverZonesFrame::NameTextLen + 1];
+    utilGetZoneDisplayName(z, zoneName, sizeof(zoneName));
 
     snprintf(objId, sizeof(objId), "z%d", z);
     mqttBuildHassDiscoveryTopic(topicBuf, sizeof(topicBuf), "binary_sensor", objId);
     if (isConfigured) {
-      mqttBuildHassZoneSensorConfig(z, zn.zoneName, mqttJsonBuf, sizeof(mqttJsonBuf));
+      mqttBuildHassZoneSensorConfig(z, zoneName, mqttJsonBuf, sizeof(mqttJsonBuf));
       mqttPublishHassDiscovery(topicBuf, mqttJsonBuf, true);
     } else {
       mqttPublishHassDiscovery(topicBuf, "", true);
@@ -3718,7 +3751,7 @@ void mqttProcessHassDiscovery() {
     snprintf(objId, sizeof(objId), "z%d_byp", z);
     mqttBuildHassDiscoveryTopic(topicBuf, sizeof(topicBuf), "switch", objId);
     if (isConfigured) {
-      mqttBuildHassZoneBypassConfig(z, zn.zoneName, mqttJsonBuf, sizeof(mqttJsonBuf));
+      mqttBuildHassZoneBypassConfig(z, zoneName, mqttJsonBuf, sizeof(mqttJsonBuf));
       mqttPublishHassDiscovery(topicBuf, mqttJsonBuf, true);
     } else {
       mqttPublishHassDiscovery(topicBuf, "", true);
@@ -3957,6 +3990,46 @@ void utilSetPendingAction(int pgmNum, byte actionCode) {
 
   snprintf(pendingAction.action, sizeof(pendingAction.action),
            "%s PGM %d", actionLabel, pgmNum);
+}
+
+
+bool utilIsZoneNamed(int zoneNum) {
+  if (zoneNum < 1 || zoneNum > MaxZones) {
+    return false;
+  }
+  const char* name = currentPanelStatus.zones[zoneNum].zoneName;
+  return name[0] != '\0' && (uint8_t)name[0] != 0xFF;
+}
+
+
+// A zone is in use if it has a name on the panel or is allocated to any partition.
+// Panels set up through the HYYP app can have working zones with no name in panel memory.
+bool utilIsZoneConfigured(int zoneNum) {
+  if (zoneNum < 1 || zoneNum > MaxZones) {
+    return false;
+  }
+  if (utilIsZoneNamed(zoneNum)) {
+    return true;
+  }
+  for (int p = 1; p <= MaxPartitions; p++) {
+    if (currentPanelStatus.partitions[p].allocatedZones[zoneNum]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+
+// Panel zone name, or "Zone <n>" when the panel has no name stored.
+void utilGetZoneDisplayName(int zoneNum, char* outBuf, size_t bufSize) {
+  if (outBuf == NULL || bufSize == 0) {
+    return;
+  }
+  if (utilIsZoneNamed(zoneNum)) {
+    strlcpy(outBuf, currentPanelStatus.zones[zoneNum].zoneName, bufSize);
+  } else {
+    snprintf(outBuf, bufSize, "Zone %d", zoneNum);
+  }
 }
 
 
