@@ -101,6 +101,7 @@ Before compiling, ensure all three project files (`hass_ids_local.ino`, `board_c
 1. Copy/Rename `secrets.h.example` to `secrets.h`.
 2. Fill in your network, MQTT, Home Assistant, and panel settings:
    * **Wi-Fi & OTA:** `wifi_ssid`, `wifi_password`, and an optional `otaPassword` to protect over-the-air firmware updates (leave `""` to disable OTA password authentication).
+   * **Static IP (Optional):** `WIFI_STATIC_IP`, `WIFI_GATEWAY`, `WIFI_SUBNET` and `WIFI_DNS`. Leave `WIFI_STATIC_IP` empty (`""`), or leave the settings out, to use DHCP. Pick an address your router will not give to another device.
    * **Panel Serial Code & Alarm PIN:** `panelSerialCode` (must match the 6-digit code programmed in **Installer Location 196**) and `armPin` (your user PIN for arming, disarming, bypassing, and PGM control).
    * **MQTT Broker:** `mqtt_server`, `mqtt_port`, `mqtt_user`, and `mqtt_password`.
    * **Home Assistant Device Naming:** `hass_node_id_suffix` (unique entity/device ID suffix, e.g., `"alarm"`) and `hass_friendly_name_suffix` (display name suffix, e.g., `"home"` → `ids_local_home`).

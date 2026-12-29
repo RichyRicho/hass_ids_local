@@ -769,10 +769,28 @@ void loop() {
 }
 
 
+// Applies the optional static IP from secrets.h. DHCP is used if it is not defined, blank or invalid.
+void initStaticIp() {
+#ifdef WIFI_STATIC_IP
+  IPAddress ip, gateway, subnet, dns;
+  if (!ip.fromString(WIFI_STATIC_IP) ||
+      !gateway.fromString(WIFI_GATEWAY) ||
+      !subnet.fromString(WIFI_SUBNET)) {
+    return;
+  }
+  if (!dns.fromString(WIFI_DNS)) {
+    dns = gateway;
+  }
+  WiFi.config(ip, gateway, subnet, dns);
+#endif
+}
+
+
 void initWiFiNetwork() {
   WiFi.persistent(false);
   compatSetWifiHostnameAndStaMode(otaName);
   compatDisableWiFiSleep();
+  initStaticIp();
   WiFi.begin(wifi_ssid, wifi_password); 
 }
 
