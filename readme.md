@@ -117,6 +117,7 @@ Before compiling, ensure all three project files (`hass_ids_local.ino`, `board_c
 * On boot, the device automatically registers all active partitions, zones, PGMs, and diagnostic sensors under a single device.
 * **Entity Naming:** Zone names are read directly from the alarm panel's memory. Zones that belong to a partition but have no name stored on the panel appear as `Zone <n>`. However, the IDS X-Series panel does not store custom Partition or Stay Profile names (those were stored in the HYYP cloud), so they register with generic names (`Partition 1`, `Stay Profile 1`, etc.). You can rename them directly in Home Assistant, use custom dashboard cards, or map friendly names in Jinja templates for notifications.
 * **Renaming Zones:** Each zone has a `Zone <n> Name` text box on the device page that writes the name into the panel's own memory (up to 12 plain characters, only while disarmed). The firmware reads the name back to confirm it. LCD keypads may need the new names sent to them: hold `*`, then `[Master Code]` `*` `30` `*` `0` `*`.
+* **Example Dashboard (Optional):** [`examples/dashboard.yaml`](examples/dashboard.yaml) has arm, disarm, bypass, status and zone rename controls using built-in cards only. Setup steps are at the top of the file.
 * If you later rename zones or update Stay Profiles on your alarm keypad, press the **Resync Entity Names** button on the device page to re-read the panel's configuration and update Home Assistant without rebooting the ESP, or reboot your ESP for the same effect.
 
 
